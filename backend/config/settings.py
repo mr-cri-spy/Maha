@@ -1,0 +1,97 @@
+"""Application settings loaded from environment variables.
+
+Per Settings/Database/Deployment spec §3-§5: centralized configuration,
+environment-specific, production secrets from a secret manager, and only
+public configuration exposed to the frontend.
+"""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+Environment = Literal["development", "staging", "production"]
+
+
+class Settings(BaseSettings):
+    """Runtime configuration for the MAHA backend."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    # Application
+    app_name: str = "MAHA"
+    environment: Environment = "development"
+    debug: bool = False
+    api_v1_prefix: str = "/api/v1"
+    api_port: int = 8000
+
+    # Security
+    # In production, set this to an explicit comma-separated allowlist.
+    cors_origins: str = "http://localhost:3000"
+    # Cryptographic secret. MUST be overridden via env/secret manager in any
+    # non-local environment; never committed.
+    secret_key: str = "change-me-in-production"
+    # Comma-separated sentry DSN (empty disables).
+    sentry_dsn: str = ""
+    sentry_traces_sample_rate: float = Field(default=0.1, ge=0.0, le=1.0)
+
+    # Database
+    database_url: str = "postgresql+psycopg://maha:maha@localhost:5432/maha"
+    database_pool_size: int = 10
+    database_max_overflow: int = 20
+    database_connect_timeout: int = 5
+
+    # Redis
+    redis_url: str = "redis://localhost:6379/0"
+
+    # Celery
+    celery_broker_url: str = "redis://localhost:6379/1"
+    celery_result_backend: str = "redis://localhost:6379/2"
+
+    # Rate limiting
+    rate_limit_general_per_minute: int = 60
+
+    # AI providers (populated by later phases; keys stay server-side only)
+    openai_api_key: str = ""
+    anthropic_api_key: str = ""
+    google_api_key: str = ""
+
+    # Storage
+    object_store_endpoint: str = ""
+    object_store_bucket: str = "maha"
+    object_store_access_key: str = ""
+    object_store_secret_key: str = ""
+
+    # Auth (Phase 2; Supabase is the recommended MVP provider per Tech Stack §11)
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
+    supabase_service_role_key: str = ""
+
+    # Email (Install §15: Resend / SendGrid / SES)
+    email_provider: str = ""
+    resend_api_key: str = ""
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """Return the CORS allowlist as a list, ignoring empties."""
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+    @property
+    def sentry_enabled(self) -> bool:
+        return bool(self.sentry_dsn)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return a cached Settings instance."""
+    return Settings()

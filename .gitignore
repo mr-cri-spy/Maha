@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Frontend
+frontend/.next/
+frontend/out/
+frontend/build/
+*.tsbuildinfo
+
+# Environment & secrets — never commit
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Logs & runtime
+*.log
+logs/
+tmp/
+*.pid
+*.sqlite3
+
+# Object storage / uploads
+uploads/
+media/
+storage/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp

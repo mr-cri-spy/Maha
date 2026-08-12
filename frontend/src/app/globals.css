@@ -1,0 +1,87 @@
+/* MAHA design tokens — dark-first per UI/UX spec §2 and Master §18.
+   Foundation:  background #08090D  surface #0F1117  elevated #151821
+   border #242833  primary text #F5F7FA  secondary #9AA3B2  muted #687181
+   accent #7C5CFF  secondary accent #4F8CFF
+*/
+@import "tailwindcss";
+
+:root {
+  --background: #08090d;
+  --surface: #0f1117;
+  --elevated: #151821;
+  --border: #242833;
+  --foreground: #f5f7fa;
+  --secondary: #9aa3b2;
+  --muted: #687181;
+  --accent: #7c5cff;
+  --accent-secondary: #4f8cff;
+  --danger: #f87171;
+  --success: #4ade80;
+  --warning: #fbbf24;
+
+  /* Typography scale per UI/UX §3 */
+  --font-display: 56px;
+  --font-title: 32px;
+  --font-section: 22px;
+  --font-card-title: 16px;
+  --font-body: 14px;
+  --font-meta: 12.5px;
+
+  /* Spacing, radius, motion */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 250ms;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-elevated: var(--elevated);
+  --color-border: var(--border);
+  --color-foreground: var(--foreground);
+  --color-secondary: var(--secondary);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-secondary: var(--accent-secondary);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --text-display: var(--font-display);
+  --text-title: var(--font-title);
+  --text-section: var(--font-section);
+  --text-card-title: var(--font-card-title);
+  --text-body: var(--font-body);
+  --text-meta: var(--font-meta);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Accessibility: WCAG 2.2 AA visible focus states (UI/UX §21) */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Reduced motion support (UI/UX §21) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

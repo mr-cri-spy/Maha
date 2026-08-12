@@ -1,0 +1,1 @@
+"""MAHA backend application package."""

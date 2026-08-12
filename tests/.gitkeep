@@ -1,0 +1,3 @@
+# Cross-cutting integration test suite (root level).
+# Phase 0: placeholder to keep the repository structure per Master §7 / Install §2.
+# End-to-end integration tests (frontend + backend + infra) land here in later phases.
