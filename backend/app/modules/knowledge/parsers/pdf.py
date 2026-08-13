@@ -7,6 +7,8 @@ raises a typed ParseError instead of crashing the worker.
 
 from __future__ import annotations
 
+from io import BytesIO
+
 from app.modules.knowledge.errors import ParseError
 from app.modules.knowledge.parsers import ParsedDocument
 
@@ -20,7 +22,7 @@ def parse_pdf(data: bytes) -> ParsedDocument:
         ) from None
 
     try:
-        reader = PdfReader(data)
+        reader = PdfReader(BytesIO(data))
     except Exception as exc:  # noqa: BLE001 - pypdf raises varied exceptions
         raise ParseError(
             "Could not open PDF file", code="ERR_PARSE_PDF_OPEN"

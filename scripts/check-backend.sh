@@ -12,6 +12,7 @@ fi
 
 echo "==> ruff"
 .venv/bin/ruff check .
+.venv/bin/ruff check --config pyproject.toml ../workers
 echo "==> mypy"
 .venv/bin/mypy config app
 echo "==> pytest"
