@@ -11,14 +11,17 @@ it impossible to attach a policy row to an employee of another organization at
 the database level.
 """
 
+from datetime import date
 from typing import Any
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     ForeignKeyConstraint,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -74,6 +77,8 @@ class AIEmployee(IntPkMixin, TimestampMixin, TenantMixin, CreatedByMixin, Base):
             f"status IN ({_enum_check(EMPLOYEE_STATUSES)})", name="chk_ai_employees_status"
         ),
         CheckConstraint(f"autonomy_level IN ({_AUTONOMY})", name="chk_ai_employees_autonomy"),
+        # Employee budget ledger >= 0 (mirrors b40000000002 migration).
+        CheckConstraint("ai_daily_spent_usd >= 0", name="chk_ai_employees_ai_spent_ge_zero"),
     )
 
     name: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -94,6 +99,17 @@ class AIEmployee(IntPkMixin, TimestampMixin, TenantMixin, CreatedByMixin, Base):
     personality: Mapped[dict[str, Any] | None] = mapped_column(jsonb_column(), nullable=True)
     working_hours: Mapped[dict[str, Any] | None] = mapped_column(jsonb_column(), nullable=True)
     configuration: Mapped[dict[str, Any] | None] = mapped_column(jsonb_column(), nullable=True)
+
+    # Employee daily AI budget ledger (review decision 1). The ceiling itself
+    # lives in configuration.daily_budget_usd (backend-validated); these two
+    # columns are the enforcement ledger for today's UTC day (cumulative spent +
+    # the day tag), mirroring the org-level pattern. Optional: Phase 5+ can
+    # revert to pure usage_records aggregation if per-employee concurrency is
+    # ever a concern — the VALUES ARE DB TRUTH until then.
+    ai_daily_spent_usd: Mapped[float] = mapped_column(
+        Numeric(14, 8), nullable=False, default=0
+    )
+    ai_daily_spent_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 
 
 class _EmployeePolicyMixin(TenantMixin, CreatedByMixin):

@@ -21,6 +21,7 @@ from app.models.employee import (
 )
 from app.models.goal import Goal
 from app.models.identity import AuditLog, Organization, OrganizationMember, User
+from app.models.usage import UsageRecord
 
 __all__ = [
     "AIEmployee",
@@ -37,6 +38,7 @@ __all__ = [
     "OrganizationMember",
     "TenantMixin",
     "TimestampMixin",
+    "UsageRecord",
     "User",
     "jsonb_column",
 ]

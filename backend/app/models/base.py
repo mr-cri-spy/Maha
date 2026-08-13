@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer
+from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Integer
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -40,6 +40,20 @@ class IntPkMixin:
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
 
 
+class BigIntPkMixin:
+    """Adds a BIGINT primary key for high-volume tables (O-P3-BIGINT).
+
+    SQLite (unit tests) uses INTEGER so its autoincrement works; PostgreSQL
+    keeps a real BIGSERIAL-backed bigint.
+    """
+
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+
+
 class TenantMixin:
     """Marks an entity as organization-owned (Settings §14, Master §8).
 
@@ -71,6 +85,7 @@ class CreatedByMixin:
 # Re-exported for copy convenience (imports are linted per-file).
 __all__ = [
     "Base",
+    "BigIntPkMixin",
     "CreatedByMixin",
     "IntPkMixin",
     "TenantMixin",

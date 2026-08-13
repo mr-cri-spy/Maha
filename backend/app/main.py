@@ -6,6 +6,7 @@ middleware, logging, Sentry, and registered module routers.
 
 from fastapi import FastAPI
 
+from app.modules.ai.router import router as ai_router
 from app.modules.auth.router import router as auth_router
 from app.modules.business.router import router as business_router
 from app.modules.employees.router import router as employees_router
@@ -59,6 +60,7 @@ def create_app() -> FastAPI:
     app.include_router(business_router, prefix=settings.api_v1_prefix)
     app.include_router(employees_router, prefix=settings.api_v1_prefix)
     app.include_router(goals_router, prefix=settings.api_v1_prefix)
+    app.include_router(ai_router, prefix=settings.api_v1_prefix)
     logger.info("Application created (environment=%s)", settings.environment)
     return app
 

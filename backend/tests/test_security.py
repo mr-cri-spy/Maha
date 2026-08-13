@@ -62,3 +62,16 @@ def test_validate_production_settings_detects_missing_jwt_issuer(monkeypatch) ->
     get_settings.cache_clear()
     problems = validate_production_settings()
     assert any("SUPABASE_JWT_ISSUER" in p for p in problems)
+
+
+def test_validate_production_settings_detects_missing_openai_key(monkeypatch) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("SECRET_KEY", "a-strong-test-secret-value")
+    monkeypatch.setenv("DEBUG", "false")
+    monkeypatch.setenv("SUPABASE_JWT_SECRET", "a-real-supabase-jwt-secret")
+    monkeypatch.setenv("SUPABASE_JWT_ISSUER", "https://project.supabase.co/auth/v1")
+    monkeypatch.setenv("AI_DEFAULT_PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    get_settings.cache_clear()
+    problems = validate_production_settings()
+    assert any("OPENAI_API_KEY" in p for p in problems)

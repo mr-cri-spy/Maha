@@ -32,3 +32,12 @@ GOAL_CREATED = "goal.created"
 GOAL_UPDATED = "goal.updated"
 GOAL_STATUS_CHANGED = "goal.status_changed"
 GOAL_DELETED = "goal.deleted"
+
+# AI operations (Phase 4)
+AI_GENERATE = "ai.generate"
+AI_ECHO = "ai.echo"
+AI_POLICY_DENIED = "ai.policy_denied"
+AI_BUDGET_STOPPED = "ai.budget_stopped"
+AI_STATUS_BLOCKED = "ai.status_blocked"
+AI_CONFIG_UPDATED = "ai.config.updated"
+AI_USAGE_RECORDED = "ai.usage.recorded"

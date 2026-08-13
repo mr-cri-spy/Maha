@@ -23,3 +23,20 @@ GOAL_PRIORITIES: tuple[str, ...] = ("LOW", "MEDIUM", "HIGH", "URGENT")
 GOAL_SOURCES: tuple[str, ...] = ("MANUAL", "AI", "CHAT", "IMPORTED")
 
 MEMBER_ROLES: tuple[str, ...] = ("OWNER", "ADMIN", "MANAGER", "MEMBER", "VIEWER")
+
+# Usage metering lifecycle (Phase 4 AI Gateway; review decision 2).
+#
+# Semantics (backend-enforced):
+#   ok      — the provider call completed successfully.
+#   failed  — the provider call reached the provider but failed.
+#   budget  — a provider operation was actually stopped/terminated because of
+#             budget enforcement. In Phase 4 all budget gates fire BEFORE any
+#             provider I/O (a pre-flight denial writes NO usage record and is
+#             audited as AI_BUDGET_STOPPED instead), so no Phase 4 path emits
+#             this status; it is reserved for when mid-flight budget stops
+#             exist (streaming/execution in later phases).
+USAGE_STATUSES: tuple[str, ...] = ("ok", "failed", "blocked", "denied", "budget")
+
+# Organization-wide daily AI budget ceiling (review decision 1). Default for
+# organizations that have not been configured; must be >= 0 (0 = disabled).
+DEFAULT_ORG_DAILY_AI_BUDGET: float = 25.0

@@ -61,6 +61,13 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     anthropic_api_key: str = ""
     google_api_key: str = ""
+    # Default provider/model for employees that do not override them
+    # (O-P4-PROVIDERS: OpenAI is the first production provider).
+    ai_default_provider: str = "openai"
+    ai_default_model: str = "gpt-4o-mini"
+    # Organization-wide daily AI budget ceiling (review decision 1); serves as
+    # the default for organizations without an explicit value.
+    ai_default_org_daily_budget_usd: float = 25.0
 
     # Storage
     object_store_endpoint: str = ""

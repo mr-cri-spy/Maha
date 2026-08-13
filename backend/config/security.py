@@ -81,4 +81,6 @@ def validate_production_settings() -> list[str]:
         # any token signed with the right secret is accepted regardless of
         # which Supabase project/environment issued it.
         problems.append("SUPABASE_JWT_ISSUER must be set in production")
+    if settings.ai_default_provider == "openai" and not settings.openai_api_key:
+        problems.append("OPENAI_API_KEY must be set in production when AI_DEFAULT_PROVIDER=openai")
     return problems

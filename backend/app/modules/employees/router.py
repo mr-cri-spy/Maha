@@ -1,12 +1,18 @@
-"""AI employee API endpoints (Phase 3).
+"""AI employee API endpoints (Phase 3 + Phase 4 AI surfaces).
 
 Employees and their policy registries (skills / tools / permissions) are
 organization-scoped: the org comes from the resolved context, never the client.
 Reads are open to all members (VIEWER+); writes require MANAGER+.
+
+Phase 4 additions (plan §4.30): `effective-policy` read and `configuration`
+PATCH for the AI Employee foundation, delegating to the AI module.
 """
 
 from fastapi import APIRouter, Request, status
 
+from app.modules.ai import service as ai_service
+from app.modules.ai.employee_config import AIEmployeeConfig
+from app.modules.ai.schemas import AIConfigPatch, EffectivePolicyRead
 from app.modules.audit import events
 from app.modules.audit.service import record_audit
 from app.modules.auth.deps import DBDep, ManagerScoped, ViewerScoped
@@ -327,3 +333,49 @@ def delete_permission(
         request=request,
         details={"employee_id": employee_id},
     )
+
+
+# --- Effective policy (Phase 4; read-only surface, plan §4.30) ---------------
+@router.get("/{employee_id}/effective-policy", response_model=EffectivePolicyRead)
+def effective_policy(
+    employee_id: int,
+    db: DBDep,
+    context: ViewerScoped,
+) -> object:
+    """Return the employee's effective policy + phase-4 decision (read-only)."""
+    return ai_service.effective_policy(
+        db, organization_id=context.organization_id, employee_id=employee_id
+    )
+
+
+# --- Configuration (Phase 4; validated PATCH, plan §4.30) --------------------
+@router.patch("/{employee_id}/configuration", response_model=AIEmployeeConfig)
+def patch_configuration(
+    employee_id: int,
+    payload: AIConfigPatch,
+    request: Request,
+    db: DBDep,
+    context: ManagerScoped,
+) -> object:
+    """Update validated AI configuration fields (provider/model checked on write)."""
+    config = ai_service.patch_config(
+        db,
+        organization_id=context.organization_id,
+        employee_id=employee_id,
+        values=payload.model_dump(exclude_unset=True),
+    )
+    record_audit(
+        db,
+        action=events.AI_CONFIG_UPDATED,
+        resource_type="ai_employee",
+        resource_id=str(employee_id),
+        organization_id=context.organization_id,
+        user_id=context.user_id,
+        auth_subject=context.auth_subject,
+        request=request,
+        details={
+            "employee_id": employee_id,
+            "fields": sorted(payload.model_dump(exclude_unset=True)),
+        },
+    )
+    return config

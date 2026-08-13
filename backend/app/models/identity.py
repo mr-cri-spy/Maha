@@ -6,15 +6,17 @@ lazily the first time a valid Supabase session is seen. Authorization (roles,
 membership, tenant isolation) is owned by THIS schema, never by the client.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -22,6 +24,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, IntPkMixin, TimestampMixin, utcnow
+from app.models.constants import DEFAULT_ORG_DAILY_AI_BUDGET
 
 
 class User(IntPkMixin, TimestampMixin, Base):
@@ -49,8 +52,30 @@ class Organization(IntPkMixin, TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     slug: Mapped[str] = mapped_column(String(120), unique=True, nullable=False, index=True)
 
+    # Organization-wide daily AI budget ceiling (review decision 1). This is the
+    # hard upper bound across ALL employees: no combination of employee budgets
+    # may let the organization exceed it. 0 disables AI spend entirely.
+    ai_daily_budget_usd: Mapped[float] = mapped_column(
+        Numeric(14, 8), nullable=False, default=DEFAULT_ORG_DAILY_AI_BUDGET
+    )
+    # Denormalized enforcement ledger for today's UTC day: cumulative reserved
+    # spend + the day the counter belongs to. The VALUES ARE DB TRUTH for the
+    # hard-stop (mirrored against usage_records); one row per org serializes the
+    # race between concurrent budget checks (UPDATE . . . WHERE spent + :cost
+    # <= budget) so two in-flight requests cannot both over-spend.
+    ai_daily_spent_usd: Mapped[float] = mapped_column(
+        Numeric(14, 8), nullable=False, default=0
+    )
+    ai_daily_spent_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+
     members: Mapped[list["OrganizationMember"]] = relationship(
         back_populates="organization", cascade="all, delete-orphan"
+    )
+
+    __table_args__ = (
+        # DB-level guards mirroring the b40000000002 migration (review decision 1).
+        CheckConstraint("ai_daily_budget_usd >= 0", name="chk_organizations_ai_budget_ge_zero"),
+        CheckConstraint("ai_daily_spent_usd >= 0", name="chk_organizations_ai_spent_ge_zero"),
     )
 
 

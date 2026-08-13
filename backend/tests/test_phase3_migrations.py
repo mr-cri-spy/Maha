@@ -1,9 +1,9 @@
 """Migration chain round-trip test (upgrade → downgrade → upgrade).
 
-Runs the full Alembic chain (baseline → b20000000006) against a scratch SQLite
+Runs the full Alembic chain (baseline → b40000000002) against a scratch SQLite
 database, then back down to base and up again, verifying that every migration
-in the Phase 3 sequence is reversible and idempotent with respect to re-applying
-(the CI job additionally exercises this against real PostgreSQL).
+in the Phase 3/4 sequence is reversible and idempotent with respect to
+re-applying (the CI job additionally exercises this against real PostgreSQL).
 """
 
 import os
@@ -36,10 +36,10 @@ def test_migrations_upgrade_downgrade_upgrade(tmp_path: Path, monkeypatch) -> No
     cfg.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "alembic"))
     cfg.set_main_option("sqlalchemy.url", database_url)
 
-    # upgrade to head (b20000000006)
+    # upgrade to head (b40000000002)
     command.upgrade(cfg, "head")
     current_after_up = _current_revisions(cfg)
-    assert "b20000000006" in current_after_up
+    assert "b40000000002" in current_after_up
 
     # downgrade to base
     command.downgrade(cfg, "base")
@@ -48,7 +48,7 @@ def test_migrations_upgrade_downgrade_upgrade(tmp_path: Path, monkeypatch) -> No
     # upgrade again: must succeed from a clean base
     command.upgrade(cfg, "head")
     current_after_second_up = _current_revisions(cfg)
-    assert "b20000000006" in current_after_second_up
+    assert "b40000000002" in current_after_second_up
 
 
 def _current_revisions(cfg: Config) -> set[str]:
@@ -66,7 +66,7 @@ def _current_revisions(cfg: Config) -> set[str]:
 
 
 def test_phase3_migrations_present_in_chain() -> None:
-    """The Phase 3 revisions exist and form one linear chain."""
+    """The Phase 3/4 revisions exist and form one linear chain."""
     from alembic.script import ScriptDirectory
 
     script_dir = Path(__file__).resolve().parents[1] / "alembic"
@@ -80,6 +80,8 @@ def test_phase3_migrations_present_in_chain() -> None:
         "b20000000004",
         "b20000000005",
         "b20000000006",
+        "b40000000001",
+        "b40000000002",
     }
     assert expected <= revisions
 
@@ -90,3 +92,5 @@ def test_phase3_migrations_present_in_chain() -> None:
     assert chain["b20000000004"] == "b20000000003"
     assert chain["b20000000005"] == "b20000000004"
     assert chain["b20000000006"] == "b20000000005"
+    assert chain["b40000000001"] == "b20000000006"
+    assert chain["b40000000002"] == "b40000000001"
