@@ -33,6 +33,22 @@ DENY_REASONS = {
 
 
 @dataclass
+class StepPolicyDecision:
+    """How a task step is gated by backend policy (§6, Phase 5).
+
+    `gate` is one of EXECUTION_GATES:
+      - AUTO     — the worker may execute it (ai_generate for an ACTIVE employee).
+      - APPROVAL — a human decision is required at the gate (controlled_action
+                   in Phase 5 is ALWAYS approval-gated and NEVER executed).
+      - DENIED   — the step is not permitted.
+    """
+
+    gate: str
+    reason: str | None = None
+    policy: EffectivePolicy | None = None
+
+
+@dataclass
 class EffectivePolicy:
     """Snapshot of an employee's backend-owned policy registries."""
 
@@ -147,5 +163,56 @@ class PolicyComputer:
             policy=policy,
         )
 
+    def decide_step(
+        self,
+        *,
+        organization_id: int,
+        employee_id: int,
+        action_type: str,
+        tool_key: str | None = None,
+    ) -> StepPolicyDecision:
+        """Decide how a task step is gated (Phase 5, §6).
 
-__all__ = ["DENY_REASONS", "EffectivePolicy", "PolicyComputer", "PolicyDecision"]
+        `ai_generate`: AUTO for an ACTIVE employee without a HIGH/CRITICAL tool
+        policy (extends D-READ-ONLY-GEN from generation to generation-shaped
+        tasks); DENIED if a HIGH/CRITICAL tool is material to the step.
+        `controlled_action`: ALWAYS approval-gated in Phase 5 — it is a
+        placeholder that never executes (the Phase 9 Execution Engine owns the
+        action). Unknown action types are DENIED.
+        """
+        policy = self.effective(organization_id=organization_id, employee_id=employee_id)
+
+        if action_type == "ai_generate":
+            if policy.high_risk_tools:
+                return StepPolicyDecision(
+                    gate="DENIED",
+                    reason=DENY_REASONS["risk"],
+                    policy=policy,
+                )
+            return StepPolicyDecision(
+                gate="AUTO",
+                reason="Read-only generation step is AUTO for this ACTIVE employee.",
+                policy=policy,
+            )
+
+        if action_type == "controlled_action":
+            return StepPolicyDecision(
+                gate="APPROVAL",
+                reason="Side-effecting actions are approval-gated and deferred to Phase 9.",
+                policy=policy,
+            )
+
+        return StepPolicyDecision(
+            gate="DENIED",
+            reason=f"Unknown action type: {action_type}",
+            policy=policy,
+        )
+
+
+__all__ = [
+    "DENY_REASONS",
+    "EffectivePolicy",
+    "PolicyComputer",
+    "PolicyDecision",
+    "StepPolicyDecision",
+]

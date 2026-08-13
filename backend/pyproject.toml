@@ -36,7 +36,7 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = ["app", "config", "app.modules", "app.modules.health", "app.models", "app.modules.auth", "app.modules.organizations", "app.modules.audit", "app.modules.business", "app.modules.employees", "app.modules.goals", "app.modules.ai", "app.modules.ai.providers", "app.db"]
+packages = ["app", "config", "app.modules", "app.modules.health", "app.models", "app.modules.auth", "app.modules.organizations", "app.modules.audit", "app.modules.business", "app.modules.employees", "app.modules.goals", "app.modules.ai", "app.modules.ai.providers", "app.modules.tasks", "app.db"]
 
 [tool.ruff]
 line-length = 100

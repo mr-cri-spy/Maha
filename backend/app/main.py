@@ -4,8 +4,10 @@ Per Tech Stack §1 and Master §6-7. Builds the FastAPI app with security
 middleware, logging, Sentry, and registered module routers.
 """
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
+from app.modules.ai import errors as ai_errors
 from app.modules.ai.router import router as ai_router
 from app.modules.auth.router import router as auth_router
 from app.modules.business.router import router as business_router
@@ -13,11 +15,29 @@ from app.modules.employees.router import router as employees_router
 from app.modules.goals.router import router as goals_router
 from app.modules.health.router import router as health_router
 from app.modules.organizations.router import router as organizations_router
+from app.modules.tasks import errors as task_errors
+from app.modules.tasks.router import router as tasks_router
 from config.logging import configure_logging, get_logger
 from config.security import add_security_headers, configure_cors, validate_production_settings
 from config.settings import get_settings
 
 logger = get_logger(__name__)
+
+
+def _task_engine_handler(request: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, task_errors.TaskEngineError):
+        return JSONResponse(
+            status_code=500, content={"code": "UNKNOWN", "message": "Internal error"}
+        )
+    return JSONResponse(status_code=exc.http_status, content=exc.as_dict())
+
+
+def _ai_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, ai_errors.AIError):
+        return JSONResponse(
+            status_code=500, content={"code": "UNKNOWN", "message": "Internal error"}
+        )
+    return JSONResponse(status_code=exc.http_status, content=exc.as_dict())
 
 
 def create_app() -> FastAPI:
@@ -61,6 +81,9 @@ def create_app() -> FastAPI:
     app.include_router(employees_router, prefix=settings.api_v1_prefix)
     app.include_router(goals_router, prefix=settings.api_v1_prefix)
     app.include_router(ai_router, prefix=settings.api_v1_prefix)
+    app.include_router(tasks_router, prefix=settings.api_v1_prefix)
+    app.add_exception_handler(task_errors.TaskEngineError, _task_engine_handler)
+    app.add_exception_handler(ai_errors.AIError, _ai_error_handler)
     logger.info("Application created (environment=%s)", settings.environment)
     return app
 

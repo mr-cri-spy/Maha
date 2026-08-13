@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     # Celery
     celery_broker_url: str = "redis://localhost:6379/1"
     celery_result_backend: str = "redis://localhost:6379/2"
+    # Run Phase 5 jobs inline in the API process (no broker). Used by tests and
+    # by the API dev posture; the production worker service runs them for real.
+    celery_task_always_eager: bool = False
 
     # Rate limiting
     rate_limit_general_per_minute: int = 60

@@ -39,7 +39,7 @@ def test_migrations_upgrade_downgrade_upgrade(tmp_path: Path, monkeypatch) -> No
     # upgrade to head (b40000000002)
     command.upgrade(cfg, "head")
     current_after_up = _current_revisions(cfg)
-    assert "b40000000002" in current_after_up
+    assert "b50000000001" in current_after_up
 
     # downgrade to base
     command.downgrade(cfg, "base")
@@ -48,7 +48,7 @@ def test_migrations_upgrade_downgrade_upgrade(tmp_path: Path, monkeypatch) -> No
     # upgrade again: must succeed from a clean base
     command.upgrade(cfg, "head")
     current_after_second_up = _current_revisions(cfg)
-    assert "b40000000002" in current_after_second_up
+    assert "b50000000001" in current_after_second_up
 
 
 def _current_revisions(cfg: Config) -> set[str]:
@@ -82,6 +82,7 @@ def test_phase3_migrations_present_in_chain() -> None:
         "b20000000006",
         "b40000000001",
         "b40000000002",
+        "b50000000001",
     }
     assert expected <= revisions
 
@@ -94,3 +95,4 @@ def test_phase3_migrations_present_in_chain() -> None:
     assert chain["b20000000006"] == "b20000000005"
     assert chain["b40000000001"] == "b20000000006"
     assert chain["b40000000002"] == "b40000000001"
+    assert chain["b50000000001"] == "b40000000002"

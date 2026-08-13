@@ -108,11 +108,19 @@ class AINotImplementedError(AIError):
     http_status = 501
 
 
+class AIPlannerError(AIError):
+    """A planner generation/parse failure (Phase 5 — malformed model output)."""
+
+    code = "AI_PLANNER_ERROR"
+    http_status = 422
+
+
 __all__ = [
     "AIRateLimitError",
     "AIBudgetExceededError",
     "AIError",
     "AINotImplementedError",
+    "AIPlannerError",
     "AIPolicyDeniedError",
     "AIProviderError",
     "AIProviderNotConfiguredError",

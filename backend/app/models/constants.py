@@ -5,6 +5,41 @@ and Pydantic validation (schemas), so a single definition is the source of
 truth for stable controlled values (O-P3-TYPES).
 """
 
+TASK_PRIORITIES: tuple[str, ...] = ("LOW", "MEDIUM", "HIGH", "URGENT")
+
+# Task engine (Phase 5) — controlled values, DB CHECK-backed.
+PLAN_STATUSES: tuple[str, ...] = ("DRAFT", "APPROVED", "REJECTED", "SUPERSEDED")
+# Job progress of plan GENERATION — deliberately NOT a lifecycle state. A plan
+# stays DRAFT until a human approves; generation success/failure only moves
+# this column (§5, §15).
+GENERATION_STATUSES: tuple[str, ...] = ("PENDING", "GENERATING", "COMPLETED", "FAILED")
+TASK_STATUSES: tuple[str, ...] = (
+    "PLANNED",
+    "QUEUED",
+    "RUNNING",
+    "WAITING_APPROVAL",
+    "DEFERRED",
+    "COMPLETED",
+    "FAILED",
+    "CANCELLED",
+)
+TASK_STEP_STATUSES: tuple[str, ...] = (
+    "PENDING",
+    "RUNNING",
+    "WAITING_APPROVAL",
+    "APPROVED",
+    "COMPLETED",
+    "FAILED",
+    "SKIPPED",
+    "CANCELLED",
+)
+TASK_RUN_STATUSES: tuple[str, ...] = ("QUEUED", "RUNNING", "COMPLETED", "FAILED", "CANCELLED")
+TASK_TYPES: tuple[str, ...] = ("GENERATION", "ACTION")
+ACTION_TYPES: tuple[str, ...] = ("ai_generate", "controlled_action")
+EXECUTION_GATES: tuple[str, ...] = ("AUTO", "APPROVAL", "DENIED")
+RUN_TRIGGERS: tuple[str, ...] = ("MANUAL", "RETRY", "PLAN_START")
+APPROVAL_DECISIONS: tuple[str, ...] = ("APPROVED", "REJECTED",)
+
 EMPLOYEE_TYPES: tuple[str, ...] = ("MARKETING",)
 EMPLOYEE_STATUSES: tuple[str, ...] = (
     "DRAFT",
@@ -40,3 +75,14 @@ USAGE_STATUSES: tuple[str, ...] = ("ok", "failed", "blocked", "denied", "budget"
 # Organization-wide daily AI budget ceiling (review decision 1). Default for
 # organizations that have not been configured; must be >= 0 (0 = disabled).
 DEFAULT_ORG_DAILY_AI_BUDGET: float = 25.0
+
+# Phase 5 task-engine caps (D-PH5-DEPTH). Bounds the planner output and the
+# runtime walk; enforced at plan-validation time and by the worker.
+MAX_TASKS_PER_PLAN: int = 50
+MAX_STEPS_PER_TASK: int = 50
+MAX_DEPENDS_ON: int = 50
+
+# Worker lease: a RUNNING run whose lease lapsed is stale (crash) and can be
+# reconciled to FAILED (RUN_STALE). Mirrors the Celery soft-time-limit margin
+# (workers/celery_app.py task_soft_time_limit=540s) plus grace.
+LEASE_STALE_SECONDS: int = 600

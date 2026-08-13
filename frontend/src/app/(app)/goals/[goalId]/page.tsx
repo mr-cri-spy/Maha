@@ -1,0 +1,200 @@
+"use client";
+
+import * as React from "react";
+import { useParams, useRouter } from "next/navigation";
+import { Loader2, Sparkles, RotateCcw, ArrowLeft } from "lucide-react";
+import Link from "next/link";
+
+import { Button } from "@/design-system/components/button";
+import { PlanPreview } from "@/design-system/components/plan-preview";
+import { TaskStatus } from "@/design-system/components/task-status";
+import { useAuth } from "@/lib/auth";
+import {
+  approvePlan,
+  generatePlan,
+  getPlan,
+  listPlans,
+  rejectPlan,
+  startPlan,
+  type Plan,
+} from "@/lib/tasks";
+
+function isGenerating(plan: Plan): boolean {
+  return plan.generation_status === "PENDING" || plan.generation_status === "GENERATING";
+}
+
+export default function GoalPlanPage() {
+  const params = useParams<{ goalId: string }>();
+  const goalId = Number(params.goalId);
+  const router = useRouter();
+  const { token, activeOrganizationId, organizations } = useAuth();
+
+  const [plan, setPlan] = React.useState<Plan | null>(null);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+
+  const orgId = activeOrganizationId;
+  const role = organizations.find((m) => m.organization.id === orgId)?.role;
+  const canManage = role === "OWNER" || role === "ADMIN" || role === "MANAGER";
+
+  const loadPlan = React.useCallback(
+    async (id: number, org: number, tkn: string) => {
+      const next = await getPlan(org, tkn, id);
+      setPlan(next);
+      return next;
+    },
+    [],
+  );
+
+  React.useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (orgId === null || !token) return;
+      setLoadError(null);
+      try {
+        const plans = await listPlans(orgId, token, { goalId });
+        const latest = plans.sort((a, b) => b.id - a.id)[0] ?? null;
+        if (!cancelled) setPlan(latest);
+      } catch (err) {
+        if (!cancelled) setLoadError(err instanceof Error ? err.message : "Failed to load plans");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [orgId, token, goalId]);
+
+  React.useEffect(() => {
+    if (orgId === null || !token || plan === null || !isGenerating(plan)) return;
+    const id = window.setInterval(() => {
+      void loadPlan(plan.id, orgId, token).catch(() => undefined);
+    }, 2_000);
+    return () => window.clearInterval(id);
+  }, [orgId, token, plan, loadPlan]);
+
+  if (orgId === null || !token) {
+    return <p className="p-6 text-body text-muted">Loading…</p>;
+  }
+
+  const handleGenerate = async () => {
+    setBusy(true);
+    setLoadError(null);
+    try {
+      const result = await generatePlan(orgId, token, goalId);
+      setPlan(await getPlan(orgId, token, result.plan_id));
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Failed to generate plan");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleApprove = async () => {
+    if (plan === null) return;
+    setBusy(true);
+    setLoadError(null);
+    try {
+      setPlan(await approvePlan(orgId, token, plan.id));
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Failed to approve plan");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleReject = async () => {
+    if (plan === null) return;
+    setBusy(true);
+    setLoadError(null);
+    try {
+      setPlan(await rejectPlan(orgId, token, plan.id));
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Failed to reject plan");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleStart = async () => {
+    if (plan === null) return;
+    setBusy(true);
+    setLoadError(null);
+    try {
+      await startPlan(orgId, token, plan.id);
+      router.push("/tasks");
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Failed to start plan");
+      setBusy(false);
+    }
+  };
+
+  const generating = plan !== null && isGenerating(plan);
+
+  return (
+    <div className="flex flex-1 flex-col gap-5 p-6">
+      <header className="flex flex-col gap-2">
+        <Link
+          href="/home"
+          className="inline-flex items-center gap-1 text-xs text-secondary hover:text-foreground"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Back to goals
+        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-section font-semibold tracking-tight">Plan for goal #{goalId}</h1>
+          {plan !== null ? <TaskStatus status={plan.status} /> : null}
+        </div>
+        {loadError ? <p className="text-sm text-danger">{loadError}</p> : null}
+      </header>
+
+      {plan === null ? (
+        <section className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border p-10 text-center">
+          <Sparkles className="h-6 w-6 text-accent" aria-hidden />
+          <p className="text-body text-secondary">
+            No plan yet for this goal. A plan is generated by your AI employee, previewed below, and
+            only runs after you approve it.
+          </p>
+          <Button onClick={() => void handleGenerate()} disabled={busy || !canManage}>
+            <Sparkles className="h-4 w-4" aria-hidden />
+            Generate plan
+          </Button>
+          {!canManage ? <p className="text-xs text-muted">Managers can generate plans.</p> : null}
+        </section>
+      ) : generating ? (
+        <section className="flex flex-col items-center gap-3 rounded-lg border border-border bg-elevated p-10 text-center">
+          <Loader2 className="h-6 w-6 animate-spin text-accent-secondary" aria-hidden />
+          <p className="text-body font-medium">Planning…</p>
+          <p className="max-w-sm text-xs text-muted">
+            Your AI employee is drafting the task breakdown for this goal. Nothing runs until you
+            approve the plan.
+          </p>
+        </section>
+      ) : plan.generation_status === "FAILED" ? (
+        <section className="flex flex-col items-center gap-3 rounded-lg border border-danger/40 bg-danger/5 p-10 text-center">
+          <p className="text-body font-medium">Plan generation failed</p>
+          <p className="max-w-md text-sm text-secondary">
+            {plan.generation_error?.message ?? plan.generation_error?.code ?? "Unknown error"}
+          </p>
+          <Button variant="outline" onClick={() => void handleGenerate()} disabled={busy}>
+            <RotateCcw className="h-4 w-4" aria-hidden />
+            Regenerate plan
+          </Button>
+        </section>
+      ) : (
+        <>
+          <PlanPreview
+            plan={plan}
+            pending={busy}
+            canManage={canManage}
+            onApprove={() => void handleApprove()}
+            onReject={() => void handleReject()}
+            onStart={() => void handleStart()}
+          />
+          <p className="text-xs text-muted">
+            Approved plans materialize tasks but never run automatically — you start them from the
+            Tasks screen.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}

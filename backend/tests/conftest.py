@@ -67,6 +67,8 @@ def app_env(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
     monkeypatch.setenv("SUPABASE_JWT_SECRET", TEST_JWT_SECRET)
     monkeypatch.setenv("SUPABASE_JWT_ISSUER", TEST_JWT_ISSUER)
     monkeypatch.setenv("SUPABASE_JWT_AUDIENCE", TEST_JWT_AUDIENCE)
+    # Phase 5 jobs run inline in the API process (no broker) during tests.
+    monkeypatch.setenv("CELERY_TASK_ALWAYS_EAGER", "true")
     get_settings.cache_clear()
 
     if memory_sqlite:
