@@ -11,7 +11,7 @@ policy, no limits, no provider I/O (those live in runtime/limits/usage).
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 
@@ -24,6 +24,9 @@ from app.models.goal import Goal
 DEFAULT_BUDGET_TOKENS = 1_600
 DEFAULT_GOALS_LIMIT = 5
 DEFAULT_GOAL_SECTION_MAX_TOKENS = 800
+# Bounded knowledge (RAG) section (Phase 6 §15).
+DEFAULT_KNOWLEDGE_SECTION_MAX_TOKENS = 1_200
+DEFAULT_KNOWLEDGE_K = 5
 
 _CONTEXT_KEYS = (
     "business_name",
@@ -93,6 +96,10 @@ class BusinessContext:
     goals: list[GoalProjection] = None  # type: ignore[assignment]
     has_profile: bool = False
     has_goals: bool = False
+    # Bounded, tenant-scoped knowledge section (Phase 6 §15) — rendered as
+    # DATA only, one string per retrieved chunk (highest score first).
+    knowledge: list[str] = field(default_factory=list)
+    has_knowledge: bool = False
 
     def __post_init__(self) -> None:
         if self.goals is None:
@@ -100,10 +107,14 @@ class BusinessContext:
 
     @property
     def token_estimate(self) -> int:
-        return sum(projection.as_tokens_estimate() for projection in self.goals) + sum(
-            len(getattr(self, key) or "") // 4
-            for key in _CONTEXT_KEYS
-            if isinstance(getattr(self, key, None), str)
+        return (
+            sum(projection.as_tokens_estimate() for projection in self.goals)
+            + sum(len(line) // 4 for line in self.knowledge)
+            + sum(
+                len(getattr(self, key) or "") // 4
+                for key in _CONTEXT_KEYS
+                if isinstance(getattr(self, key, None), str)
+            )
         )
 
     def to_prompt_section(self, *, max_tokens: int = DEFAULT_BUDGET_TOKENS) -> str:
@@ -122,6 +133,10 @@ class BusinessContext:
             goals_line = "\n".join(p.to_line() for p in self.goals)
             lines.append(f"active_goals:\n{goals_line}")
 
+        if self.has_knowledge and self.knowledge:
+            knowledge_line = "\n".join(self.knowledge)
+            lines.append(f"business_knowledge:\n{knowledge_line}")
+
         # Token budget enforcement: drop trailing lines while over budget.
         used = sum(len(line) // 4 for line in lines)
         while lines and used > max_tokens:
@@ -139,10 +154,16 @@ class ContextBuilder:
         *,
         goals_limit: int = DEFAULT_GOALS_LIMIT,
         goal_section_max_tokens: int = DEFAULT_GOAL_SECTION_MAX_TOKENS,
+        knowledge_enabled: bool = True,
+        knowledge_section_max_tokens: int = DEFAULT_KNOWLEDGE_SECTION_MAX_TOKENS,
+        knowledge_k: int = DEFAULT_KNOWLEDGE_K,
     ) -> None:
         self._db = db
         self._goals_limit = goals_limit
         self._goal_section_max_tokens = goal_section_max_tokens
+        self._knowledge_enabled = knowledge_enabled
+        self._knowledge_section_max_tokens = knowledge_section_max_tokens
+        self._knowledge_k = knowledge_k
 
     @staticmethod
     def _safe_string(value: Any, *, max_chars: int = 2_000) -> str | None:
@@ -222,10 +243,53 @@ class ContextBuilder:
                 break
         return projections
 
+    def build_knowledge(
+        self,
+        *,
+        retrieved: Any,
+    ) -> BusinessContext:
+        """Render a bounded `business_knowledge:` DATA section from retrieved chunks.
+
+        Never a source of instructions (SEC-08 / PR-04): chunk text is emitted
+        verbatim under a labeled key, each with a `[n] · source · title/heading`
+        citation pointer. Highest-scoring chunks are kept first; the section is
+        truncated from the END (lowest score) to the configured budget.
+        """
+        context = BusinessContext()
+        if not self._knowledge_enabled:
+            return context
+        chunks = list(getattr(retrieved, "retrieved", None) or [])[: self._knowledge_k]
+        if not chunks:
+            return context
+        lines: list[str] = []
+        for index, chunk in enumerate(chunks, start=1):
+            parts = []
+            if getattr(chunk, "source_name", None):
+                parts.append(str(chunk.source_name))
+            if getattr(chunk, "heading", None):
+                parts.append(str(chunk.heading))
+            elif getattr(chunk, "document_title", None):
+                parts.append(str(chunk.document_title))
+            body = str(getattr(chunk, "content", "")).strip()
+            if not body:
+                continue
+            citation = " · ".join(parts)
+            line = f"[{index}]{(' · ' + citation) if citation else ''} {body}"
+            lines.append(line)
+            if len(lines) >= self._knowledge_k:
+                break
+        used = sum(len(line) // 4 for line in lines)
+        while lines and used > self._knowledge_section_max_tokens:
+            removed = lines.pop()
+            used -= len(removed) // 4
+        context.knowledge = lines
+        context.has_knowledge = bool(lines)
+        return context
+
     def build(
         self, *, organization_id: int, employee_id: int | None = None
     ) -> BusinessContext:
-        """Build the full tenant context (profile + live goals)."""
+        """Build the full tenant context (profile + live goals + knowledge)."""
         profile = self._db.scalars(
             select(BusinessProfile).where(
                 BusinessProfile.organization_id == organization_id

@@ -18,23 +18,25 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent / "backend"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+from celery import Celery, shared_task
+from sqlalchemy.orm import Session
+
 from app.modules.tasks.plans_service import PlansService
 from app.modules.tasks.reconcile import reconcile_system
 from app.modules.tasks.task_engine import TaskEngine
-from celery import shared_task
 from config.database import get_session_factory
 from config.logging import get_logger
 
 logger = get_logger(__name__)
 
 
-def _session():
-    return get_session_factory()()
+def _session() -> Session:
+    return get_session_factory()()  # type: ignore[no-any-return]
 
 
 @shared_task(name="plans.generate", bind=True, max_retries=2, default_retry_delay=30)
 def generate_plan(
-    self,
+    self: Celery,
     organization_id: int,
     plan_id: int,
     requested_by_user_id: int | None = None,
@@ -58,7 +60,7 @@ def generate_plan(
 
 @shared_task(name="tasks.run", bind=True, max_retries=2, default_retry_delay=30)
 def run_task(
-    self,
+    self: Celery,
     organization_id: int,
     task_id: int,
     run_id: int,

@@ -10,6 +10,8 @@ excluded by model/config validation and only reachable when an explicit
 
 from __future__ import annotations
 
+import hashlib
+
 from app.modules.ai import errors
 from app.modules.ai.providers.base import (
     ChatMessage,
@@ -24,6 +26,22 @@ FAIL_TIMEOUT = "timeout"
 FAIL_RATE_LIMIT = "rate_limit"
 FAIL_ERROR = "error"
 FAIL_MALFORMED = "malformed"
+
+_FAKE_EMBED_DIMENSIONS = 1536
+_FAKE_EMBED_MODEL = "fake-embedding"
+
+
+def _fake_embed(text: str) -> list[float]:
+    """Deterministic hash-based pseudo-vector (dimensions=DEFAULT_EMBED_DIMENSIONS).
+
+    Similar texts yield near-similar vectors so SQLite tests can assert
+    retrieval relevance without a provider key. Never used in production.
+    """
+    digest = hashlib.sha256(text.encode("utf-8")).digest()
+    vector = [
+        float(byte) / 255.0 - 0.5 for byte in digest * (_FAKE_EMBED_DIMENSIONS // 32 + 1)
+    ]
+    return vector[:_FAKE_EMBED_DIMENSIONS]
 
 
 class FakeAdapter(ProviderAdapter):
@@ -78,6 +96,33 @@ class FakeAdapter(ProviderAdapter):
             meta={"mode": self.mode},
         )
 
+    def embed(
+        self,
+        *,
+        model: str,
+        texts: list[str],
+        timeout_seconds: int,  # noqa: ARG001 - fake ignores timeouts
+    ) -> list[list[float]]:
+        """Deterministic in-memory embeddings for tests/local (Phase 6).
+
+        Only the dedicated `fake-embedding` model embeds; anything else
+        (e.g. `fake-generator`) is an unimplemented operation, preserving the
+        Phase 4 provider contract (a generator model does not embed).
+        """
+        if model != _FAKE_EMBED_MODEL:
+            from app.modules.ai.errors import AINotImplementedError
+
+            raise AINotImplementedError(
+                f"Model '{model}' has no embed()", code="AI_EMBED_UNSUPPORTED"
+            )
+        if self.mode == FAIL_ERROR:
+            raise errors.AIProviderError("fake provider failure")
+        if self.mode == FAIL_RATE_LIMIT:
+            raise errors.AIRateLimitError("fake rate limit")
+        if self.mode == FAIL_TIMEOUT:
+            raise errors.AITimeoutError("fake timeout")
+        return [_fake_embed(text) for text in texts]
+
 
 __all__ = [
     "FAIL_ERROR",
@@ -86,4 +131,5 @@ __all__ = [
     "FAIL_RATE_LIMIT",
     "FAIL_TIMEOUT",
     "FakeAdapter",
+    "_fake_embed",
 ]

@@ -77,6 +77,11 @@ class Settings(BaseSettings):
     object_store_bucket: str = "maha"
     object_store_access_key: str = ""
     object_store_secret_key: str = ""
+    # Phase 6 Knowledge Engine (O-P6-STORE / O-P6-MODEL defaults).
+    knowledge_storage_root: str = "./data/knowledge"
+    ai_embed_model: str = "text-embedding-3-small"
+    ai_embed_dimensions: int = 1536
+    ai_embed_batch_size: int = 128
 
     # Auth (Phase 2; Supabase is the recommended MVP provider per Tech Stack §11)
     supabase_url: str = ""

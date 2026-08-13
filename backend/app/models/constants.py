@@ -86,3 +86,32 @@ MAX_DEPENDS_ON: int = 50
 # reconciled to FAILED (RUN_STALE). Mirrors the Celery soft-time-limit margin
 # (workers/celery_app.py task_soft_time_limit=540s) plus grace.
 LEASE_STALE_SECONDS: int = 600
+
+# Knowledge engine (Phase 6) — controlled values, DB CHECK-backed.
+KNOWLEDGE_SOURCE_TYPES: tuple[str, ...] = ("WEBSITE", "UPLOAD")
+KNOWLEDGE_SOURCE_STATUSES: tuple[str, ...] = ("DRAFT", "ACTIVE", "DISABLED", "ARCHIVED")
+KNOWLEDGE_DOCUMENT_TYPES: tuple[str, ...] = ("PDF", "DOCX", "XLSX", "TXT", "MD", "HTML", "URL")
+# Ingestion JOB progress on the document row (mirror of `plans.generation_status`),
+# never a lifecycle confusion — READY/FAILED describe job outcome only.
+KNOWLEDGE_INGESTION_STATUSES: tuple[str, ...] = (
+    "PENDING",
+    "PROCESSING",
+    "READY",
+    "FAILED",
+    "REINDEXING",
+    "DELETING",
+)
+KNOWLEDGE_CHUNK_STATUSES: tuple[str, ...] = ("ACTIVE", "SUPERSEDED")
+
+# Phase 6 ingestion bounds (SEC-11): a single document cannot exorbitantly
+# drain the org embedding budget. Measured in tokens / chunk count.
+DEFAULT_CHUNK_SIZE_TOKENS: int = 800
+DEFAULT_CHUNK_OVERLAP_TOKENS: int = 120
+MAX_CHUNKS_PER_DOC: int = 2_000
+MAX_DOC_TOKENS: int = 200_000
+MAX_UPLOAD_BYTES: int = 20 * 1024 * 1024
+MAX_CRAWL_PAGES: int = 25
+MAX_CRAWL_DEPTH: int = 2
+EMBED_BATCH_SIZE: int = 128
+DEFAULT_EMBED_MODEL: str = "text-embedding-3-small"
+DEFAULT_EMBED_DIMENSIONS: int = 1536

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import uuid
 from decimal import Decimal
+from typing import Any, Protocol
 
 from sqlalchemy.orm import Session
 
@@ -50,6 +51,28 @@ logger = get_logger(__name__)
 _ALLOWED_OPERATIONS = ("generate",)
 
 
+class RetrievalContextProvider(Protocol):
+    """Optional seam pulling tenant knowledge into the context (Phase 6 §15).
+
+    Implemented by the knowledge module (`RetrievalService`) and injected by the
+    API layer so Phase 4's runtime stays knowledge-free while an operation that
+    builds business context can append a bounded, DATA-only knowledge section.
+    """
+
+    def retrieve(
+        self,
+        *,
+        organization_id: int,
+        query: str,
+        k: int,
+        min_score: float = 0.0,
+        source_id: int | None = None,
+        document_id: int | None = None,
+        user_id: int | None = None,
+    ) -> object:
+        """Return a RetrievalContext-like object (`retrieved` list) or raise."""
+
+
 class AIEmployeeRuntime:
     """Employee-gated, policy-checked, always-metered AI operation entry."""
 
@@ -64,6 +87,9 @@ class AIEmployeeRuntime:
         limits: LimitsEngine | None = None,
         policy: PolicyComputer | None = None,
         usage: UsageRecorder | None = None,
+        retrieval: RetrievalContextProvider | None = None,
+        knowledge_enabled: bool = True,
+        knowledge_k: int = 5,
     ) -> None:
         self._db = db
         self._gateway = gateway
@@ -73,6 +99,9 @@ class AIEmployeeRuntime:
         self._limits = limits or LimitsEngine(db)
         self._policy = policy or PolicyComputer(db)
         self._usage = usage or UsageRecorder(db)
+        self._retrieval = retrieval
+        self._knowledge_enabled = knowledge_enabled
+        self._knowledge_k = knowledge_k
 
     # --- internals -----------------------------------------------------------
     def _audit_denied(
@@ -164,6 +193,32 @@ class AIEmployeeRuntime:
         business_context = self._context.build(
             organization_id=organization_id, employee_id=employee_id
         )
+        retrieval_summary: dict[str, Any] | None = None
+        if self._knowledge_enabled and self._retrieval is not None:
+            try:
+                retrieved = self._retrieval.retrieve(
+                    organization_id=organization_id,
+                    query=user_request,
+                    k=self._knowledge_k,
+                    user_id=user_id,
+                )
+                knowledge_context = self._context.build_knowledge(retrieved=retrieved)
+                business_context.knowledge = knowledge_context.knowledge
+                business_context.has_knowledge = knowledge_context.has_knowledge
+                retrieval_summary = {
+                    "what": "business_knowledge",
+                    "count": len(knowledge_context.knowledge),
+                    "model": getattr(retrieved, "model", None),
+                    "reason": "runtime_context",
+                    "retention": "session",
+                }
+            except errors.AIError:
+                # Retrieval is enhancement-only: an embed/budget failure must not
+                # fail the employee operation (bounded, logged, skipped).
+                logger.warning(
+                    "ai.runtime.retrieval_failed",
+                    extra={"organization_id": organization_id, "employee_id": employee_id},
+                )
         assembled = self._assembler.assemble(
             identity=self._identity(employee),
             business_context=business_context,
@@ -283,6 +338,7 @@ class AIEmployeeRuntime:
                 data_sent_summary={
                     "employees": [employee_id],
                     "has_goals": business_context.has_goals,
+                    **({"knowledge": retrieval_summary} if retrieval_summary else {}),
                 },
             )
             self._limits.settle(
