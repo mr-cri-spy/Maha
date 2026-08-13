@@ -15,6 +15,7 @@ echo "==> ruff"
 .venv/bin/ruff check --config pyproject.toml ../workers
 echo "==> mypy"
 .venv/bin/mypy config app
+MYPYPATH=. .venv/bin/mypy --config-file pyproject.toml ../workers
 echo "==> pytest"
 .venv/bin/pytest
 echo "All backend checks passed."

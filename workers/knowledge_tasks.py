@@ -16,7 +16,8 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent / "backend"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from celery import shared_task
+from celery import Celery, shared_task
+from sqlalchemy.orm import Session
 
 from app.modules.knowledge.crawl import CrawlService
 from app.modules.knowledge.ingestion import IngestionService
@@ -27,13 +28,13 @@ from config.logging import get_logger
 logger = get_logger(__name__)
 
 
-def _session():
-    return get_session_factory()()
+def _session() -> Session:
+    return get_session_factory()()  # type: ignore[no-any-return]
 
 
 @shared_task(name="knowledge.ingest", bind=True, max_retries=2, default_retry_delay=30)
 def ingest_document(
-    self,
+    self: Celery,
     organization_id: int,
     document_id: int,
     requested_by_user_id: int | None = None,
@@ -59,7 +60,7 @@ def ingest_document(
 
 @shared_task(name="knowledge.crawl", bind=True, max_retries=1, default_retry_delay=30)
 def crawl_source(
-    self,
+    self: Celery,
     organization_id: int,
     source_id: int,
     requested_by_user_id: int | None = None,

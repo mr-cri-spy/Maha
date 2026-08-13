@@ -96,6 +96,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # gitleaks must resolve the PR base..head range; a default shallow
+          # checkout (fetch-depth: 1) lacks the base commit and fails the scan.
+          fetch-depth: 0
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
