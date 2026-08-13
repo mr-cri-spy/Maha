@@ -18,10 +18,11 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent / "backend"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+from celery import shared_task
+
 from app.modules.tasks.plans_service import PlansService
 from app.modules.tasks.reconcile import reconcile_system
 from app.modules.tasks.task_engine import TaskEngine
-from celery import shared_task
 from config.database import get_session_factory
 from config.logging import get_logger
 

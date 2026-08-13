@@ -21,6 +21,7 @@ from app.models.employee import (
 )
 from app.models.goal import Goal
 from app.models.identity import AuditLog, Organization, OrganizationMember, User
+from app.models.knowledge import KnowledgeChunk, KnowledgeDocument, KnowledgeSource
 from app.models.tasks import Plan, Task, TaskRun, TaskStep
 from app.models.usage import UsageRecord
 
@@ -35,6 +36,9 @@ __all__ = [
     "EmployeeTool",
     "Goal",
     "IntPkMixin",
+    "KnowledgeChunk",
+    "KnowledgeDocument",
+    "KnowledgeSource",
     "Organization",
     "OrganizationMember",
     "Plan",

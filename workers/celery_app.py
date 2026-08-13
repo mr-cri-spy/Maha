@@ -16,6 +16,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from celery import Celery
+
 from config.logging import configure_logging
 from config.settings import get_settings
 
@@ -26,7 +27,7 @@ celery_app = Celery(
     "maha",
     broker=settings.celery_broker_url,
     backend=settings.celery_result_backend,
-    include=["workers.tasks", "workers.plans_tasks"],
+    include=["workers.tasks", "workers.plans_tasks", "workers.knowledge_tasks"],
 )
 
 celery_app.conf.update(
@@ -44,12 +45,17 @@ celery_app.conf.update(
 )
 
 # Beat: the reconciliation sweep (stale RUNNING -> FAILED, crashed GENERATING
-# plans -> FAILED). Runs `celery -A workers.celery_app:celery_app beat` in the
-# worker roles (or `worker -B`); shipping no scheduler/calendar until Phase 8.
+# plans -> FAILED, stale knowledge PROCESSING/REINDEXING -> safe state). Runs
+# `celery -A workers.celery_app:celery_app beat` in the worker roles (or
+# `worker -B`); shipping no scheduler/calendar until Phase 8.
 celery_app.conf.beat_schedule = {
     "reconcile-task-engine": {
         "task": "tasks.reconcile",
         "schedule": timedelta(seconds=60),
+    },
+    "reconcile-knowledge": {
+        "task": "knowledge.reconcile",
+        "schedule": timedelta(seconds=120),
     },
 }
 

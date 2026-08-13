@@ -24,6 +24,7 @@ from app.modules.ai.providers.base import (
 )
 from app.modules.ai.registry import (
     MODEL_REGISTRY,
+    OP_EMBED,
     ModelSpec,
     estimate_cost_usd,
     get_model_for_provider,
@@ -213,11 +214,67 @@ class AIGateway:
         model: str,
         texts: list[str],
         timeout_seconds: int,
+        max_retries: int = 2,
     ) -> list[list[float]]:
-        """Embed texts via the chosen provider (used by Phase 6 knowledge)."""
+        """Embed texts via the chosen provider (Phase 6 knowledge; plan §12).
+
+        Full middleware chain:
+        1. Registry lookup + OP_EMBED capability check.
+        2. Batch semantics (bounded batches, one provider call per batch) with
+           per-batch timeout + bounded retry on transient errors.
+        3. Returns one `list[float]` per input text (index-aligned).
+
+        Metering/limits/usage capture happen in the caller (runtime / embedding
+        service) which holds the session and budget ledger — this gateway method
+        stays provider-bound and DB-free, matching `Runtime`/`PlannerService`.
+        """
         spec = self._spec_for(provider, model)
+        if OP_EMBED not in spec.capabilities:
+            # A model with no embed capability is an unimplemented operation
+            # (matches Phase 4's provider-level contract).
+            raise errors.AINotImplementedError(
+                f"Model '{model}' does not support embedding",
+                code="AI_EMBED_UNSUPPORTED",
+            )
+        if not texts:
+            return []
         adapter = self._adapter(spec.provider)
-        return adapter.embed(model=model, texts=texts, timeout_seconds=timeout_seconds)
+
+        results: list[list[float]] = []
+        for offset in range(0, len(texts), 128):
+            batch = texts[offset : offset + 128]
+            attempt = 0
+            max_attempts = max_retries + 1
+            last_error: errors.AIError | None = None
+            while attempt < max_attempts:
+                if attempt > 0:
+                    self._sleep_backoff(attempt, max_retries)
+                try:
+                    batch_result = adapter.embed(
+                        model=model,
+                        texts=batch,
+                        timeout_seconds=timeout_seconds,
+                    )
+                    break
+                except _RETRYABLE as exc:
+                    last_error = exc
+                    attempt += 1
+                    logger.warning(
+                        "ai.gateway.embed_retry",
+                        extra={
+                            "provider": spec.provider,
+                            "model": model,
+                            "batch_offset": offset,
+                            "attempt": attempt,
+                            "error_code": exc.code,
+                        },
+                    )
+                    continue
+            else:
+                assert last_error is not None
+                raise last_error
+            results.extend(batch_result)
+        return results
 
     def stream_generate(self, request: GatewayRequest) -> object:
         """Return the provider's async streaming iterator (Phase 7 contract)."""

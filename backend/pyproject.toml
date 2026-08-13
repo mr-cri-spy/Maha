@@ -23,6 +23,11 @@ dependencies = [
     "python-multipart>=0.0.9,<1.0",
     "pyjwt>=2.8,<3.0",
     "openai>=1.40,<3.0",
+    "pypdf>=5.0,<6.0",
+    "python-docx>=1.1,<2.0",
+    "openpyxl>=3.1,<4.0",
+    "beautifulsoup4>=4.12,<5.0",
+    "lxml>=6.1,<7.0",
 ]
 
 [project.optional-dependencies]
@@ -36,7 +41,7 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = ["app", "config", "app.modules", "app.modules.health", "app.models", "app.modules.auth", "app.modules.organizations", "app.modules.audit", "app.modules.business", "app.modules.employees", "app.modules.goals", "app.modules.ai", "app.modules.ai.providers", "app.modules.tasks", "app.db"]
+packages = ["app", "config", "app.modules", "app.modules.health", "app.models", "app.modules.auth", "app.modules.organizations", "app.modules.audit", "app.modules.business", "app.modules.employees", "app.modules.goals", "app.modules.ai", "app.modules.ai.providers", "app.modules.tasks", "app.modules.knowledge", "app.modules.knowledge.parsers", "app.db"]
 
 [tool.ruff]
 line-length = 100

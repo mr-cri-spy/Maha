@@ -14,6 +14,8 @@ from app.modules.business.router import router as business_router
 from app.modules.employees.router import router as employees_router
 from app.modules.goals.router import router as goals_router
 from app.modules.health.router import router as health_router
+from app.modules.knowledge import errors as knowledge_errors
+from app.modules.knowledge.router import router as knowledge_router
 from app.modules.organizations.router import router as organizations_router
 from app.modules.tasks import errors as task_errors
 from app.modules.tasks.router import router as tasks_router
@@ -34,6 +36,14 @@ def _task_engine_handler(request: Request, exc: Exception) -> JSONResponse:
 
 def _ai_error_handler(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, ai_errors.AIError):
+        return JSONResponse(
+            status_code=500, content={"code": "UNKNOWN", "message": "Internal error"}
+        )
+    return JSONResponse(status_code=exc.http_status, content=exc.as_dict())
+
+
+def _knowledge_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, knowledge_errors.KnowledgeError):
         return JSONResponse(
             status_code=500, content={"code": "UNKNOWN", "message": "Internal error"}
         )
@@ -82,8 +92,12 @@ def create_app() -> FastAPI:
     app.include_router(goals_router, prefix=settings.api_v1_prefix)
     app.include_router(ai_router, prefix=settings.api_v1_prefix)
     app.include_router(tasks_router, prefix=settings.api_v1_prefix)
+    app.include_router(knowledge_router, prefix=settings.api_v1_prefix)
     app.add_exception_handler(task_errors.TaskEngineError, _task_engine_handler)
     app.add_exception_handler(ai_errors.AIError, _ai_error_handler)
+    app.add_exception_handler(
+        knowledge_errors.KnowledgeError, _knowledge_error_handler
+    )
     logger.info("Application created (environment=%s)", settings.environment)
     return app
 

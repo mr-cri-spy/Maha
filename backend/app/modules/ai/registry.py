@@ -61,6 +61,16 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         output_cost_per_1k=Decimal("0.01000"),
         default_timeout_seconds=60,
     ),
+    # Phase 6 embedding model (O-P6-MODEL): 1536 dims, cosine metric.
+    "text-embedding-3-small": ModelSpec(
+        key="text-embedding-3-small",
+        provider=PROVIDER_OPENAI,
+        capabilities=(OP_EMBED,),
+        context_window=8_191,
+        input_cost_per_1k=Decimal("0.00002"),
+        output_cost_per_1k=Decimal("0.00002"),
+        default_timeout_seconds=30,
+    ),
     # Fake provider model for deterministic tests and local development
     # without a configured provider key (never used in production config).
     "fake-generator": ModelSpec(
@@ -68,6 +78,19 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         provider=PROVIDER_FAKE,
         capabilities=(OP_GENERATE, OP_EMBED, OP_CLASSIFY, OP_EXTRACT),
         context_window=4096,
+        input_cost_per_1k=Decimal("0.00001"),
+        output_cost_per_1k=Decimal("0.00001"),
+        default_timeout_seconds=5,
+    ),
+    # Dedicated fake embedding model: deterministic SHA-256-seeded 1536-dim
+    # vectors so Phase 6 retrieval tests run without a provider key. Kept
+    # separate from `fake-generator` so the Phase 4 contract ("a generator
+    # model does not embed") still holds.
+    "fake-embedding": ModelSpec(
+        key="fake-embedding",
+        provider=PROVIDER_FAKE,
+        capabilities=(OP_EMBED,),
+        context_window=8_191,
         input_cost_per_1k=Decimal("0.00001"),
         output_cost_per_1k=Decimal("0.00001"),
         default_timeout_seconds=5,

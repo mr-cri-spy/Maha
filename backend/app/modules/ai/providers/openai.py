@@ -99,6 +99,28 @@ class OpenAIAdapter(ProviderAdapter):
             meta={"endpoint": "chat.completions"},
         )
 
+    # --- embed ---------------------------------------------------------------
+    def embed(
+        self,
+        *,
+        model: str,
+        texts: list[str],
+        timeout_seconds: int,
+    ) -> list[list[float]]:
+        """Return dense embeddings via the OpenAI Embeddings API (Phase 6)."""
+        client = self._client()
+        try:
+            response = client.embeddings.create(  # type: ignore[attr-defined]
+                model=model,
+                input=texts,
+                timeout=timeout_seconds,
+            )
+        except Exception as exc:  # noqa: BLE001 - mapped below
+            raise self._map_error(exc) from exc
+        data = list(response.data)
+        data.sort(key=lambda item: item.index)  # preserve input order
+        return [list(item.embedding) for item in data]
+
     # --- error mapping -------------------------------------------------------
     @staticmethod
     def _map_error(exc: Exception) -> errors.AIError:
