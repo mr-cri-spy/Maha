@@ -182,3 +182,5 @@ OwnerScoped = Annotated[OrgContext, Depends(require_role("OWNER"))]
 AdminOrOwnerScoped = Annotated[OrgContext, Depends(require_role("ADMIN"))]
 ManagerScoped = Annotated[OrgContext, Depends(require_role("MANAGER"))]
 MemberScoped = Annotated[OrgContext, Depends(require_role("MEMBER"))]
+# Read-only access for every member, including VIEWER.
+ViewerScoped = Annotated[OrgContext, Depends(require_role("VIEWER"))]

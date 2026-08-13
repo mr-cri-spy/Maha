@@ -16,6 +16,7 @@ import jwt
 import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from app.main import create_app
@@ -31,6 +32,16 @@ TEST_DATABASE_URL = "sqlite+pysqlite:///:memory:"
 def _resolve_test_database_url() -> str:
     """Use the CI-provided PostgreSQL URL, defaulting to in-memory SQLite."""
     return os.environ.get("TEST_DATABASE_URL") or TEST_DATABASE_URL
+
+
+@event.listens_for(sa.Engine, "connect")
+def _enable_sqlite_foreign_keys(dbapi_connection, connection_record) -> None:
+    """Enforce FK constraints on SQLite (off by default in the driver)."""
+    driver = type(dbapi_connection).__module__.split(".")[0]
+    if driver == "sqlite3":
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
 
 
 def _truncate_tables(engine) -> None:

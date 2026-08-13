@@ -8,7 +8,17 @@ membership, tenant isolation) is owned by THIS schema, never by the client.
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, IntPkMixin, TimestampMixin, utcnow
@@ -51,6 +61,11 @@ class OrganizationMember(IntPkMixin, TimestampMixin, Base):
     __table_args__ = (
         # A user can only appear once per organization.
         UniqueConstraint("organization_id", "user_id", name="uq_org_member"),
+        # DB-level guard that mirrors the service-level role validation (D-AUTH).
+        CheckConstraint(
+            "role IN ('OWNER', 'ADMIN', 'MANAGER', 'MEMBER', 'VIEWER')",
+            name="chk_org_members_role",
+        ),
         Index("ix_org_members_user", "user_id"),
         Index("ix_org_members_org", "organization_id"),
     )

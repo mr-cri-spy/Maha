@@ -2,7 +2,8 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, Integer
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from config.database import Base
@@ -11,6 +12,15 @@ from config.database import Base
 def utcnow() -> datetime:
     """Timezone-aware UTC now for default timestamps."""
     return datetime.now(UTC)
+
+
+def jsonb_column() -> JSON:
+    """Flexible-config column: JSONB on PostgreSQL, JSON elsewhere.
+
+    SQLite (fast unit tests) stores the same payload as JSON text, keeping the
+    column portable while production gets real `jsonb` (queryable, GIN-ready).
+    """
+    return JSON().with_variant(JSONB, "postgresql")
 
 
 class TimestampMixin:
@@ -31,15 +41,40 @@ class IntPkMixin:
 
 
 class TenantMixin:
-    """Marks an entity as organization-owned.
+    """Marks an entity as organization-owned (Settings §14, Master §8).
 
-    Every tenant-owned table carries `organization_id` (Settings §14) and
-    queries must always scope by it (Master §8).
+    Every tenant-owned table carries `organization_id NOT NULL` with a cascade
+    FK to `organizations.id`. Within an organization, identity is derived from
+    the DB only (D-AUTH); the value is always supplied by the repository /
+    request context, never trusted from the client.
     """
 
     organization_id: Mapped[int] = mapped_column(
-        Integer, index=True, nullable=False
+        Integer,
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
     )
 
 
-__all__ = ["Base", "IntPkMixin", "TenantMixin", "TimestampMixin", "utcnow"]
+class CreatedByMixin:
+    """Tracks the user who created a row (FK SET NULL keeps data on user loss)."""
+
+    created_by_user_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+
+# Re-exported for copy convenience (imports are linted per-file).
+__all__ = [
+    "Base",
+    "CreatedByMixin",
+    "IntPkMixin",
+    "TenantMixin",
+    "TimestampMixin",
+    "jsonb_column",
+    "utcnow",
+]

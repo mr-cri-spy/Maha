@@ -18,7 +18,7 @@ jobs:
         working-directory: backend
     services:
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: maha
           POSTGRES_PASSWORD: maha

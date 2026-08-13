@@ -4,16 +4,39 @@ Importing this package registers every model on `Base.metadata` so Alembic
 autogenerate sees the full schema.
 """
 
-from app.models.base import Base, IntPkMixin, TenantMixin, TimestampMixin
+from app.models.base import (
+    Base,
+    CreatedByMixin,
+    IntPkMixin,
+    TenantMixin,
+    TimestampMixin,
+    jsonb_column,
+)
+from app.models.business import BusinessProfile
+from app.models.employee import (
+    AIEmployee,
+    EmployeePermission,
+    EmployeeSkill,
+    EmployeeTool,
+)
+from app.models.goal import Goal
 from app.models.identity import AuditLog, Organization, OrganizationMember, User
 
 __all__ = [
+    "AIEmployee",
     "AuditLog",
     "Base",
+    "BusinessProfile",
+    "CreatedByMixin",
+    "EmployeePermission",
+    "EmployeeSkill",
+    "EmployeeTool",
+    "Goal",
     "IntPkMixin",
     "Organization",
     "OrganizationMember",
     "TenantMixin",
     "TimestampMixin",
     "User",
+    "jsonb_column",
 ]
