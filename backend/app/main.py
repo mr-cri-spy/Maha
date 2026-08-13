@@ -6,7 +6,9 @@ middleware, logging, Sentry, and registered module routers.
 
 from fastapi import FastAPI
 
+from app.modules.auth.router import router as auth_router
 from app.modules.health.router import router as health_router
+from app.modules.organizations.router import router as organizations_router
 from config.logging import configure_logging, get_logger
 from config.security import add_security_headers, configure_cors, validate_production_settings
 from config.settings import get_settings
@@ -17,7 +19,7 @@ logger = get_logger(__name__)
 def create_app() -> FastAPI:
     """Create and configure the MAHA FastAPI application."""
     settings = get_settings()
-    configure_logging()
+    configure_logging(use_json=settings.is_production)
 
     if settings.is_production:
         problems = validate_production_settings()
@@ -35,17 +37,22 @@ def create_app() -> FastAPI:
         )
         logger.info("Sentry enabled")
 
+    # API docs are a reconnaissance aid; never expose them in production.
     app = FastAPI(
         title=settings.app_name,
         version="0.1.0",
-        docs_url="/docs",
-        openapi_url="/openapi.json",
+        docs_url=None if settings.is_production else "/docs",
+        redoc_url=None if settings.is_production else "/redoc",
+        openapi_url=None if settings.is_production else "/openapi.json",
     )
 
     add_security_headers(app)
     configure_cors(app)
 
+    # Health stays at the bare path; everything else lives under the API prefix.
     app.include_router(health_router, tags=["health"])
+    app.include_router(auth_router, prefix=settings.api_v1_prefix)
+    app.include_router(organizations_router, prefix=settings.api_v1_prefix)
     logger.info("Application created (environment=%s)", settings.environment)
     return app
 

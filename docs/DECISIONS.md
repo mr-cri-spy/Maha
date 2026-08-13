@@ -18,18 +18,20 @@
 | D-08 | **Publishing agent is the only path to external publish, and it requires approval + policy + account ownership validation.** | Sub-Agent §11; MCP Sec §5. | Sub-Agent §11; MCP Sec §5 |
 | D-09 | **AI can never approve its own high-risk action.** Approval state machine is server-authoritative and independent of model output. | Master §9, MCP Sec §15. | Master §9; MCP Sec §15 |
 
-## B. Proposed Decisions (recommended — need your confirmation)
+## A2. Confirmed Decisions (user-confirmed during Phase 2 planning)
 
-| ID | Decision | Recommendation | Options | Impact | Needed by |
-|----|----------|----------------|---------|--------|-----------|
-| D-AUTH | **Authentication provider.** | Use **Supabase Auth** for MVP (signup/login/sessions/reset/OAuth, MFA-ready), keep backend authorization/RBAC self-owned. Defer self-built JWT/password (python-jose/passlib) unless required. | Supabase Auth (rec); Clerk; Auth.js; custom (more work, higher risk). | Foundation (Phase 0/1). Resolves C-02. | Before Phase 1 |
+| ID | Decision | Status |
+|----|----------|--------|
+| D-AUTH | **Authentication & authorization split.** Supabase Auth handles identity & sessions (signup/login/reset/OAuth, MFA-ready); MAHA FastAPI owns ALL authorization: org membership, RBAC, tenant isolation, business authorization, AI employee/tool/approval permissions. Never trust `organization_id`, `role`, or permissions from the frontend — always derive server-side from DB. Resolves C-02. Supersedes the earlier "self-built JWT vs external provider" question. | DECIDED |
+| D-BUDGET | **"Budget" = AI execution budget**, tracked org → employee → task → agent → tool, incl. tokens, cost, execution/task/tool-call/retry limits, and timeouts. Marketing/ad spend is a separate future system (not part of MVP budget tracking). Supersedes the earlier "■5k MVP budget interpretation" question (G-15) — remaining build/burn framing stays open as a commercial concern, not a Phase 2 scope blocker. | DECIDED |
+| D-NAV | **Primary navigation:** Home, Employee, Tasks, Approvals, Content, Campaigns, Leads, Analytics, Knowledge, Integrations, Settings. Supersedes the earlier "MAHA branding" question (G-17) — branding copy is deferred; navigation structure is what Phase 2 ships. | DECIDED |
+
+## B. Proposed Decisions (recommended — need your confirmation)
 | D-WHATSAPP | **WhatsApp timing.** | Design the WhatsApp webhook + integration-account framework in the integration layer (Phase 12), **ship the full AI WhatsApp loop post-MVP (Phase 17)** after Meta approval + validation. | Ship in MVP; post-MVP (rec). | Resolves C-03; aligns PRD list vs Impl Plan ordering. | Before Phase 12 |
 | D-INT | **MVP integrations set.** | MVP = Website crawl + Meta (IG/FB) publishing + transactional email. Defer WhatsApp loop, Gmail, Google Business Profile, LinkedIn/X/YouTube, Ads, HubSpot/Salesforce behind the unified SocialProvider + integration accounts. | Full PRD set in MVP; minimal set (rec). | Resolves C-06; controls Meta approval/effort. | Before Phase 12 |
 | D-EMAIL | **Email provider.** | **Resend** (simple, generous free tier) for verification, notifications, approval alerts, reports. | Resend (rec); SendGrid; SES. | Non-blocking; needed by notifications/settings. | Before Phase 5 |
 | D-RESEARCH | **Web research/search provider.** | Use a controlled search API (e.g., SerpAPI/Brave Search) + Playwright crawl with robots.txt/rate limits, both behind the research tool (never raw to LLM). | SerpAPI; Brave; Tavily; internal search. | Research Agent (Phase 10). G-03. | Before Phase 10 |
 | D-IMAGE | **Image/creative generation provider.** | Defer to post-MVP; when built, use a provider abstraction (e.g., OpenAI images / Replicate / provider of choice) behind Creative Tool; never expose provider keys to models. | OpenAI images; Replicate; Stability; defer (rec). | Creative Agent; content assets. G-04. | Post-MVP |
-| D-BUDGET | **MVP budget interpretation.** | Clarify what "■5k MVP budget" means (build budget vs monthly burn; ₹5L vs ₹50k-equivalent) to frame scope and infra choices. | ₹ amount; $ amount; build vs burn. | Scope confidence, infra (managed DB vs VPS). G-15. | Before Phase 0/1 |
-| D-NAV | **"MAHA" branding.** | Confirm whether MAHA is the customer-facing product name or an internal codename (docs use "MAHA" as project, "Maya" as employee, "Mashnu AI Employee" as product). | MAHA = public brand; MAHA = codename (use "Mashnu AI Employee" publicly). | UI copy, marketing. G-17. | Before Phase 1 UI |
 | D-AUTONOMY | **Default autonomy level at onboarding.** | Default Maya to **Level 2 (Approval)** on first setup; allow upgrade to L3 (semi/autonomous) later; hard security policies always apply. | L1; L2 (rec); L3. | Onboarding + safety posture. G-14. | Before Phase 2 |
 | D-LIMITS | **Initial rate/cost limit defaults.** | Define concrete starter defaults: e.g., max 30 tool calls/workflow, 2 retries, cost ceiling per workflow + daily org budget; publish in settings. | Concrete defaults (rec); config-only. | Cost denial-of-wallet protection. G-06. | Before Phase 9 |
 
@@ -61,7 +63,10 @@
 | Date | ID | Decision | Status | Owner |
 |------|----|----------|--------|-------|
 | 2026-08-12 | D-01…D-09 | Spec-derived decisions documented above | DECIDED | — |
-| 2026-08-12 | D-AUTH…D-LIMITS | Proposed decisions awaiting confirmation | PROPOSED | Product/Eng owner |
+| 2026-08-12 | D-AUTH | Supabase Auth for identity; FastAPI owns authorization/RBAC/tenant isolation | DECIDED | Product/Eng owner |
+| 2026-08-12 | D-BUDGET | Budget = AI execution budget (tokens/cost/limits), not marketing spend | DECIDED | Product/Eng owner |
+| 2026-08-12 | D-NAV | Primary nav: Home, Employee, Tasks, Approvals, Content, Campaigns, Leads, Analytics, Knowledge, Integrations, Settings | DECIDED | Product/Eng owner |
+| 2026-08-12 | D-WHATSAPP, D-INT, D-EMAIL, D-RESEARCH, D-IMAGE, D-AUTONOMY, D-LIMITS | Proposed decisions awaiting confirmation | PROPOSED | Product/Eng owner |
 | 2026-08-12 | O-01…O-09 | Open items awaiting owner | OPEN | Product/Eng owner |
 
 ---

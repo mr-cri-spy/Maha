@@ -17,8 +17,14 @@ _SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "X-XSS-Protection": "1; mode=block",
+    # Modern browsers use CSP for XSS mitigation; the legacy filter this
+    # header enables is deprecated and can itself introduce vulnerabilities.
+    # OWASP recommends explicitly disabling it rather than omitting it.
+    "X-XSS-Protection": "0",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    # HSTS is only honored by browsers over HTTPS, so it is safe to send
+    # unconditionally; production must always be served over TLS.
+    "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
 }
 
 
@@ -68,4 +74,11 @@ def validate_production_settings() -> list[str]:
         problems.append("CORS allowlist must not contain '*' in production")
     if settings.debug:
         problems.append("DEBUG must be false in production")
+    if not settings.supabase_jwt_secret:
+        problems.append("SUPABASE_JWT_SECRET must be set in production")
+    if not settings.supabase_jwt_issuer:
+        # Without an issuer, verify_access_token() skips issuer validation —
+        # any token signed with the right secret is accepted regardless of
+        # which Supabase project/environment issued it.
+        problems.append("SUPABASE_JWT_ISSUER must be set in production")
     return problems

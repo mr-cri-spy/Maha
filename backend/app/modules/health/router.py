@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import APIRouter, Response, status
 from sqlalchemy import text
 
-from config.database import engine
+from config.database import get_engine
 from config.settings import get_settings
 
 router = APIRouter(tags=["health"])
@@ -29,7 +29,7 @@ def readiness(response: Response) -> dict[str, Any]:
 
     db_ok = False
     try:
-        with engine.connect() as conn:
+        with get_engine().connect() as conn:
             conn.execute(text("SELECT 1"))
         db_ok = True
     except Exception:

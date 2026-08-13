@@ -9,6 +9,7 @@ from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
 
+import app.models  # noqa: F401  (import registers models on Base.metadata)
 from alembic import context
 from config.database import Base, build_engine_url
 
@@ -21,9 +22,6 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Add your model's MetaData object here for 'autogenerate' support.
-# Importing model modules registers their tables on Base.metadata.
-# from app import models  # noqa: F401
 target_metadata = Base.metadata
 
 # Use the application database URL from settings/env, overriding the ini.

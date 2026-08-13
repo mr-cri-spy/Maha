@@ -21,6 +21,11 @@ RUN pip install --no-cache-dir .
 
 COPY workers ./workers
 
+RUN groupadd --system --gid 1001 maha \
+    && useradd --system --uid 1001 --gid maha maha \
+    && chown -R maha:maha /app
+USER maha
+
 EXPOSE 8000
 
 # Default: run the API. The worker service overrides this command.

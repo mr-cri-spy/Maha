@@ -72,6 +72,15 @@ class Settings(BaseSettings):
     supabase_url: str = ""
     supabase_anon_key: str = ""
     supabase_service_role_key: str = ""
+    # Access-token verification (Project Settings -> API -> JWT secret). Never
+    # public; the backend verifies HS256 signatures of Supabase-issued JWTs.
+    supabase_jwt_secret: str = ""
+    # Issuer is "<supabase_url>/auth/v1" (e.g. https://<ref>.supabase.co/auth/v1).
+    supabase_jwt_issuer: str = ""
+    # Supabase sets aud="authenticated" on user access tokens.
+    supabase_jwt_audience: str = "authenticated"
+    # Allowed clock skew (seconds) when verifying exp/iat.
+    auth_jwt_leeway_seconds: int = Field(default=30, ge=0, le=3600)
 
     # Email (Install §15: Resend / SendGrid / SES)
     email_provider: str = ""

@@ -40,3 +40,25 @@ def test_validate_production_settings_detects_wildcard_cors(monkeypatch) -> None
     get_settings.cache_clear()
     problems = validate_production_settings()
     assert any("CORS" in p for p in problems)
+
+
+def test_validate_production_settings_detects_missing_jwt_secret(monkeypatch) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("SECRET_KEY", "a-strong-test-secret-value")
+    monkeypatch.setenv("DEBUG", "false")
+    monkeypatch.setenv("SUPABASE_JWT_SECRET", "")
+    monkeypatch.setenv("SUPABASE_JWT_ISSUER", "https://project.supabase.co/auth/v1")
+    get_settings.cache_clear()
+    problems = validate_production_settings()
+    assert any("SUPABASE_JWT_SECRET" in p for p in problems)
+
+
+def test_validate_production_settings_detects_missing_jwt_issuer(monkeypatch) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("SECRET_KEY", "a-strong-test-secret-value")
+    monkeypatch.setenv("DEBUG", "false")
+    monkeypatch.setenv("SUPABASE_JWT_SECRET", "a-real-supabase-jwt-secret")
+    monkeypatch.setenv("SUPABASE_JWT_ISSUER", "")
+    get_settings.cache_clear()
+    problems = validate_production_settings()
+    assert any("SUPABASE_JWT_ISSUER" in p for p in problems)

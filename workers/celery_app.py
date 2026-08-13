@@ -15,9 +15,11 @@ if str(BACKEND_DIR) not in sys.path:
 
 from celery import Celery  # noqa: E402
 
+from config.logging import configure_logging  # noqa: E402
 from config.settings import get_settings  # noqa: E402
 
 settings = get_settings()
+configure_logging(use_json=settings.is_production)
 
 celery_app = Celery(
     "maha",
