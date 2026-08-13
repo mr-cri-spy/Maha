@@ -1,8 +1,8 @@
 """Migration chain round-trip test (upgrade → downgrade → upgrade).
 
-Runs the full Alembic chain (baseline → b40000000002) against a scratch SQLite
+Runs the full Alembic chain (baseline → b60000000001) against a scratch SQLite
 database, then back down to base and up again, verifying that every migration
-in the Phase 3/4 sequence is reversible and idempotent with respect to
+in the Phase 3-6 sequence is reversible and idempotent with respect to
 re-applying (the CI job additionally exercises this against real PostgreSQL).
 """
 
@@ -36,10 +36,10 @@ def test_migrations_upgrade_downgrade_upgrade(tmp_path: Path, monkeypatch) -> No
     cfg.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "alembic"))
     cfg.set_main_option("sqlalchemy.url", database_url)
 
-    # upgrade to head (b40000000002)
+    # upgrade to head (b60000000001, phase 6)
     command.upgrade(cfg, "head")
     current_after_up = _current_revisions(cfg)
-    assert "b50000000001" in current_after_up
+    assert "b60000000001" in current_after_up
 
     # downgrade to base
     command.downgrade(cfg, "base")
@@ -48,7 +48,7 @@ def test_migrations_upgrade_downgrade_upgrade(tmp_path: Path, monkeypatch) -> No
     # upgrade again: must succeed from a clean base
     command.upgrade(cfg, "head")
     current_after_second_up = _current_revisions(cfg)
-    assert "b50000000001" in current_after_second_up
+    assert "b60000000001" in current_after_second_up
 
 
 def _current_revisions(cfg: Config) -> set[str]:
@@ -83,6 +83,7 @@ def test_phase3_migrations_present_in_chain() -> None:
         "b40000000001",
         "b40000000002",
         "b50000000001",
+        "b60000000001",
     }
     assert expected <= revisions
 
@@ -96,3 +97,4 @@ def test_phase3_migrations_present_in_chain() -> None:
     assert chain["b40000000001"] == "b20000000006"
     assert chain["b40000000002"] == "b40000000001"
     assert chain["b50000000001"] == "b40000000002"
+    assert chain["b60000000001"] == "b50000000001"
